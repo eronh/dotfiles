@@ -73,5 +73,9 @@ function _sbe_abbr
 end
 abbr -a sb --function _sb_abbr
 abbr -a sbe --function _sbe_abbr
-# Update claude in every sandbox; `sbx exec` starts stopped ones first
-abbr -a sbua 'for s in (sbx ls -q); echo "== $s"; sbx exec $s claude update; end'
+# "<name> <agent>" per sandbox. `..` walks any JSON shape (flat or nested list, agent string or object).
+function _sb_agents
+    sbx ls --format json | jq -r '.. | objects | select(.name? and .agent?) | "\(.name) \(.agent | .name? // .)"'
+end
+# Update each sandbox's own agent; `sbx exec` starts stopped ones first
+abbr -a sbua 'for s in (_sb_agents); set s (string split " " $s); echo "== $s"; sbx exec $s[1] $s[2] update; end'
