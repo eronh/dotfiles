@@ -51,7 +51,7 @@
     - description: "Compile copyfile.swift"
       command: |
         if [ "$(uname)" = "Darwin" ]; then
-          swiftc ./bin/copyfile.swift -o ~/.local/bin/copyfile
+          swiftc ./scripts/copyfile.swift -o ~/.local/bin/copyfile
         fi
 
     - description: install vim plug
