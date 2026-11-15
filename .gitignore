@@ -6,3 +6,4 @@
 /home/.config/zsh/.zcompdump*
 /home/.config/zsh/.zsh_sessions/
 /home/.config/zsh/.zsh_history
+/home/.config/fish/fish_variables
