@@ -32,6 +32,8 @@ source_if_exists "$ZDOTDIR/functions.zsh"
 source_if_exists "$ZDOTDIR/plugins.zsh"
 source_if_exists "$ZDOTDIR/aliases.zsh"
 source_if_exists "$ZDOTDIR/keybindings.zsh"
+# Link to hey-shell/hey-shell.zsh: the `hey` command and its Ctrl+G widget.
+source_if_exists "$ZDOTDIR/hey-shell.zsh"
 
 # --- tool hooks ---
 is_installed fzf && source <(fzf --zsh)

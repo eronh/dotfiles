@@ -1,0 +1,100 @@
+#!/bin/sh
+# hey-shell: turn plain English into a shell command, using your Claude subscription.
+#
+# This is the shared core. hey-shell.zsh and hey-shell.fish only add the key binding
+# and call this script, so the prompt, the context and the claude flags live in one
+# place: edit them here and both shells pick up the change.
+#
+# Usage: hey-shell [--shell "<name> <version>"] <request...>
+#        some-command | hey-shell [--shell ...] <request...>
+#
+# Requires the Claude Code CLI, logged in with your Pro/Max account
+# (`claude auth status` should report authMethod "claude.ai").
+# Set HEY_SHELL_MODEL to pick another model (default: haiku).
+
+shell_name=$(basename "${SHELL:-sh}")
+if [ "$1" = "--shell" ] && [ $# -ge 2 ]; then
+  shell_name=$2
+  shift 2
+fi
+
+request=$*
+if [ -z "$request" ]; then
+  echo "usage: hey <what you want to do>" >&2
+  exit 2
+fi
+
+if ! command -v claude >/dev/null 2>&1; then
+  echo "hey-shell: the claude CLI is not on your PATH" >&2
+  exit 127
+fi
+
+model=${HEY_SHELL_MODEL:-haiku}
+
+system_prompt="You turn a request into a command for the user's terminal.
+Rules:
+- Reply with the command only. No prose, no Markdown, no code fences.
+- One line. Chain steps with && or pipes when needed.
+- Use the syntax of the shell named in the context (fish is not POSIX-compatible)
+  and the OS's own tools (macOS ships BSD tools, not GNU).
+- If the command throws away work, rewrites history, force-pushes or deletes files,
+  end the line with:  # WARNING: <what is lost>
+- If the request is ambiguous, choose the most common reading and add a short
+  trailing # comment naming the alternative.
+- If no command can do it, reply with one line starting with # that says why."
+
+context="OS: $(uname -sr); shell: $shell_name; cwd: $PWD"
+if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  branch=$(git branch --show-current 2>/dev/null)
+  changed=$(git status --porcelain 2>/dev/null | wc -l | tr -d ' ')
+  context="$context
+git repo: branch '${branch:-detached}', $changed changed path(s)"
+fi
+
+message="Context:
+$context
+
+Request: $request"
+
+# Anything piped in (e.g. `git status | hey ...`) goes along as extra context.
+if [ ! -t 0 ]; then
+  piped=$(head -c 20000)
+  if [ -n "$piped" ]; then
+    message="$message
+
+Output the user piped in:
+$piped"
+  fi
+fi
+
+# If ANTHROPIC_API_KEY is set, Claude Code bills that key instead of your
+# subscription, so drop it for this call.
+unset ANTHROPIC_API_KEY
+
+# --tools "": no file or shell access, Claude only writes text.
+# --setting-sources user: ignore hooks/settings of the repo you happen to be in.
+# --strict-mcp-config: load no MCP servers (faster startup).
+# --no-session-persistence: keep these one-shots out of `claude --resume`.
+output=$(printf '%s\n' "$message" | claude -p \
+  --model "$model" \
+  --system-prompt "$system_prompt" \
+  --tools "" \
+  --setting-sources user \
+  --strict-mcp-config \
+  --disable-slash-commands \
+  --no-session-persistence)
+rc=$?
+
+# On failure claude prints the reason on stdout; move it to stderr so stdout
+# only ever carries a command.
+if [ "$rc" -ne 0 ]; then
+  printf 'hey-shell: %s\n' "$output" >&2
+  exit "$rc"
+fi
+
+output=$(printf '%s\n' "$output" | sed -e '/^```/d')
+if [ -z "$output" ]; then
+  echo "hey-shell: Claude returned an empty answer" >&2
+  exit 1
+fi
+printf '%s\n' "$output"

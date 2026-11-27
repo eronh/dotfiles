@@ -1,0 +1,1 @@
+../../../../hey-shell/hey-shell.fish
