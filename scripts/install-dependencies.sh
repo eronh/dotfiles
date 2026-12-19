@@ -171,6 +171,39 @@ install_neovim_release() {
     fi
 }
 
+# nvim-treesitter (main branch) builds its parsers with the tree-sitter CLI and needs >= 0.26.1;
+# apt's tree-sitter-cli is 0.25.x. Same deal as Neovim: installed once, not updated;
+# rm /usr/local/bin/tree-sitter and re-run to get a newer release.
+install_tree_sitter_release() {
+    local min_version="0.26.1" have_version
+    if command_exists tree-sitter; then
+        have_version="$(tree-sitter --version 2> /dev/null | awk '{print $2}')"
+        if [ "$(printf '%s\n' "$min_version" "$have_version" | sort -V | head -n1)" = "$min_version" ]; then
+            return 0
+        fi
+    fi
+
+    local arch
+    case "$(uname -m)" in
+        x86_64) arch="x64" ;;
+        aarch64 | arm64) arch="arm64" ;;
+        *)
+            log_warning "No tree-sitter CLI release build for $(uname -m), skipping it."
+            return 0
+            ;;
+    esac
+
+    log_info "tree-sitter CLI is missing or older than $min_version, installing the latest release to /usr/local/bin..."
+    local tmp
+    tmp="$(mktemp)"
+    if curl -fsSL "https://github.com/tree-sitter/tree-sitter/releases/latest/download/tree-sitter-linux-$arch.gz" | gunzip > "$tmp"; then
+        run install -m 0755 "$tmp" /usr/local/bin/tree-sitter
+    else
+        log_warning "tree-sitter CLI download failed, skipping it."
+    fi
+    rm -f "$tmp"
+}
+
 install_dependencies() {
     local os=$(uname -s)
 
@@ -244,9 +277,10 @@ install_dependencies() {
         fi
         log_info "Installing dependencies..."
         run $install_cmd "${pkgs[@]}"
-        # The release build is glibc-only, and the other managers ship a recent Neovim anyway
+        # The release builds are glibc-only, and the other managers ship a recent Neovim and tree-sitter anyway
         if command_exists apt-get; then
             install_neovim_release
+            install_tree_sitter_release
         fi
     else
         log_info "Skipping package installation."
