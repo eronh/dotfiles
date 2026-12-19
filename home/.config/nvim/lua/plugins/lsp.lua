@@ -69,6 +69,21 @@ local servers = {
     oxlint = {},
 }
 
+-- GitHub Copilot suggestions as ghost text, through Neovim 0.12's built-in inline
+-- completion (enabled in config() below; <Tab> accepts, see blink.lua). Sign in
+-- once with :LspCopilotSignIn. It only attaches inside git repos, which keeps
+-- stray files like ~/.aws or ~/.ssh out, and never to .env/.envrc files.
+local has_inline_completion = vim.fn.has("nvim-0.12") == 1
+if has_inline_completion then
+    servers.copilot = {
+        root_dir = function(bufnr, on_dir)
+            local root = vim.fs.root(bufnr, ".git")
+            if root and not vim.fs.basename(vim.api.nvim_buf_get_name(bufnr)):match("^%.env") then
+                on_dir(root)
+            end
+        end,
+    }
+end
 -- TypeScript 7 replaced tsserver, which ts_ls wraps, with a native `tsc --lsp`.
 -- Each buffer gets the server matching the project's own TypeScript: 7's defaults
 -- (strict, no automatic @types) flood a TS <= 6 project with errors its own tsc
@@ -222,8 +237,22 @@ return {
 
             require("mason-lspconfig").setup({
                 ensure_installed = vim.tbl_keys(servers),
-                automatic_enable = true, -- calls vim.lsp.enable() for each installed server
+                -- Calls vim.lsp.enable() for each installed server. Before 0.12 there
+                -- is no inline completion, so an installed Copilot would only run
+                -- unguarded with lspconfig's defaults; keep it off there.
+                automatic_enable = has_inline_completion or { exclude = { "copilot" } },
             })
+            if has_inline_completion then
+                vim.lsp.inline_completion.enable()
+                -- Hide Copilot's ghost text while blink's menu is open, so <Tab>
+                -- only ever does what's on screen: cycle the menu or accept it.
+                vim.api.nvim_create_autocmd("User", {
+                    pattern = { "BlinkCmpMenuOpen", "BlinkCmpMenuClose" },
+                    callback = function(event)
+                        vim.lsp.inline_completion.enable(event.match == "BlinkCmpMenuClose", { bufnr = 0 })
+                    end,
+                })
+            end
 
             -- Diagnostic Config
             -- See :help vim.diagnostic.Opts

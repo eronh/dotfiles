@@ -11,7 +11,15 @@ return {
         keymap = {
             preset = "default", -- <C-space> open, <C-n>/<C-p> select, <C-e> hide, <C-y> accept
             ["<CR>"] = { "accept", "fallback" },
-            ["<Tab>"] = { "select_next", "snippet_forward", "fallback" },
+            ["<Tab>"] = {
+                "select_next",
+                -- Accept Copilot's ghost text (lsp.lua); it's hidden while the menu is open.
+                function()
+                    return vim.lsp.inline_completion and vim.lsp.inline_completion.get()
+                end,
+                "snippet_forward",
+                "fallback",
+            },
             ["<S-Tab>"] = { "select_prev", "snippet_backward", "fallback" },
             ["<C-l>"] = { "snippet_forward", "fallback" },
             ["<C-h>"] = { "snippet_backward", "fallback" },
