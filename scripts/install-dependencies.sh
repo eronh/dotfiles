@@ -287,6 +287,6 @@ install_dependencies() {
     fi
 }
 
-if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
+if [[ ${BASH_SOURCE[0]} == "${0}" ]]; then
     install_dependencies
 fi
