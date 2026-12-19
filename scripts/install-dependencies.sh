@@ -143,11 +143,11 @@ available_only() {
     done
 }
 
-# apt's neovim is older than the 0.11 the config needs before Ubuntu 26.04 / Debian 14,
-# so put the official release build in /opt; /usr/local/bin comes before /usr/bin in PATH.
+# The config's nvim-treesitter (main branch) needs Neovim 0.12, and apt still ships 0.11 even on
+# Ubuntu 26.04, so put the official release build in /opt; /usr/local/bin comes before /usr/bin in PATH.
 # ponytail: installed once, not updated; rm -rf /opt/nvim and re-run to get a newer release
 install_neovim_release() {
-    if command_exists nvim && nvim --clean --headless +'lua os.exit(vim.fn.has("nvim-0.11") == 1 and 0 or 1)'; then
+    if command_exists nvim && nvim --clean --headless +'lua os.exit(vim.fn.has("nvim-0.12") == 1 and 0 or 1)'; then
         return 0
     fi
 
@@ -161,7 +161,7 @@ install_neovim_release() {
             ;;
     esac
 
-    log_info "Distro Neovim is older than 0.11, installing the latest release to /opt/nvim..."
+    log_info "Distro Neovim is older than 0.12, installing the latest release to /opt/nvim..."
     run rm -rf /opt/nvim
     run mkdir -p /opt/nvim
     if curl -fsSL "https://github.com/neovim/neovim/releases/latest/download/nvim-linux-$arch.tar.gz" | run tar -xz --no-same-owner -C /opt/nvim --strip-components=1; then
