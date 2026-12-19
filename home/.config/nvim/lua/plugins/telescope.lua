@@ -95,7 +95,9 @@ return {
             },
             pickers = {
                 buffers = {
-                    show_all_buffers = true,
+                    -- false: hide unloaded buffers (e.g. restored by a session but never
+                    -- opened), matching the Open Editors sidebar.
+                    show_all_buffers = false,
                     sort_mru = true,
                 },
                 find_files = filtered("find_files"),
@@ -146,9 +148,81 @@ return {
             search_all("grep_string")
         end, "[S]earch current [W]ord (all)")
 
-        map("<space><space>", function()
-            builtin.buffers({ sort_mru = true })
-        end, "[ ] Find existing buffers")
+        -- Open editors (loaded buffers, most recent first), then a "Recent files"
+        -- section. Typing filters both lists; the section header drops out then.
+        local function open_editors_and_recent()
+            local make_entry = require("telescope.make_entry")
+            local conf = require("telescope.config").values
+
+            local cur, alt = vim.fn.bufnr("%"), vim.fn.bufnr("#")
+            local opts = { bufnr_width = #tostring(vim.fn.bufnr("$")) }
+            local buf_entry = make_entry.gen_from_buffer(opts)
+            local file_entry = make_entry.gen_from_file(opts)
+            local results, seen, closed = {}, {}, {}
+
+            local infos = vim.fn.getbufinfo()
+            table.sort(infos, function(a, b)
+                return a.lastused > b.lastused
+            end)
+            for _, info in ipairs(infos) do
+                if info.listed == 1 and info.loaded == 1 then
+                    seen[info.name] = true
+                    local flag = info.bufnr == cur and "%" or info.bufnr == alt and "#" or " "
+                    table.insert(results, buf_entry({ bufnr = info.bufnr, flag = flag, info = info }))
+                elseif info.lastused > 0 and vim.bo[info.bufnr].buftype == "" then
+                    -- Closed this session: v:oldfiles only picks these up on exit.
+                    table.insert(closed, info.name)
+                end
+            end
+
+            local recent = {}
+            for _, file in ipairs(vim.list_extend(closed, vim.v.oldfiles)) do
+                if not seen[file] and vim.fn.filereadable(file) == 1 then
+                    seen[file] = true
+                    table.insert(recent, file_entry(file))
+                end
+            end
+            if #recent > 0 then
+                local title = "── Recent files ──"
+                table.insert(results, {
+                    header = true,
+                    value = title,
+                    ordinal = "", -- matches nothing, so typing hides it
+                    display = function()
+                        return title, { { { 0, #title }, "TelescopeResultsComment" } }
+                    end,
+                })
+                vim.list_extend(results, recent)
+            end
+
+            require("telescope.pickers")
+                .new(opts, {
+                    prompt_title = "Open Editors",
+                    finder = require("telescope.finders").new_table({
+                        results = results,
+                        entry_maker = function(e)
+                            return e
+                        end,
+                    }),
+                    previewer = conf.grep_previewer(opts),
+                    sorter = conf.generic_sorter(opts),
+                    attach_mappings = function(_, map_key)
+                        actions.select_default:replace_if(function()
+                            return action_state.get_selected_entry().header
+                        end, function() end)
+                        -- Close buffer, as in the stock buffers picker; recent files have none.
+                        map_key({ "i", "n" }, "<M-d>", function(prompt_bufnr)
+                            if action_state.get_selected_entry().bufnr then
+                                actions.delete_buffer(prompt_bufnr)
+                            end
+                        end)
+                        return true
+                    end,
+                })
+                :find()
+        end
+
+        map("<space><space>", open_editors_and_recent, "[ ] Open editors and recent files")
 
         map("<leader>/", function()
             builtin.current_buffer_fuzzy_find(require("telescope.themes").get_dropdown({
