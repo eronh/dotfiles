@@ -77,11 +77,9 @@ keymap.set("i", "<C-c>", "<ESC>")
 -- 'hlsearch' is disabled in options.lua.
 -- keymap.set("n", "<Esc>", "<cmd>nohlsearch<CR>")
 
--- Window navigation. <C-j>/<C-k> are taken by the half-step scroll further
--- down, so only the horizontal pair is mapped here.
+-- Window navigation. <C-h>/<C-l> live in plugins/tmux-navigator.lua, so they also
+-- cross into tmux panes. <C-j>/<C-k> are taken by the 3-line scroll further down.
 --  See `:help wincmd` for a list of all window commands
-keymap.set("n", "<C-h>", "<C-w><C-h>", { desc = "Move focus to the left window" })
-keymap.set("n", "<C-l>", "<C-w><C-l>", { desc = "Move focus to the right window" })
 -- keymap.set("n", "<C-j>", "<C-w><C-j>", { desc = "Move focus to the lower window" })
 -- keymap.set("n", "<C-k>", "<C-w><C-k>", { desc = "Move focus to the upper window" })
 keymap.set("n", "<C-w>j", "<C-w><C-j>", { desc = "Move focus to the lower window" })
