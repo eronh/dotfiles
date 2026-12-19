@@ -255,6 +255,8 @@ return {
                     { event = events.FILE_MOVED, handler = on_move },
                     { event = events.FILE_RENAMED, handler = on_move },
                     {
+                        -- Open Editors and Files open as a pair, whichever comes first.
+                        -- Showing one that is already open fires no event, so this stops.
                         event = events.NEO_TREE_WINDOW_AFTER_OPEN,
                         handler = function(args)
                             local partner = ({
